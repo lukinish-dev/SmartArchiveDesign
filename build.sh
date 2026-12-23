@@ -1,7 +1,8 @@
 #!/bin/bash
 set -euo pipefail
-xcodebuild -version
-xcodebuild -version | grep -q '^Xcode 26'
+version="$(xcodebuild -version)"
+echo "$version"
+grep -Eq '^Xcode 26([.]|$)' <<< "$version"
 command -v xcodegen >/dev/null || HOMEBREW_NO_AUTO_UPDATE=1 brew install xcodegen
 xcodegen generate
 xcodebuild -project SmartArchiveDesign.xcodeproj -scheme SmartArchiveDesign \
