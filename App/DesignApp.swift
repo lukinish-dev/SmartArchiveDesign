@@ -12,14 +12,14 @@ private struct Aurora: View {
     @Environment(\.colorScheme) var scheme
     var body: some View {
         TimelineView(.animation(minimumInterval: 1.0 / 30, paused: still)) { tick in
-            let phase = still ? 0.0 : tick.date.timeIntervalSinceReferenceDate * .pi / 24
+            let phase = still ? 0.0 : tick.date.timeIntervalSinceReferenceDate * .pi / 12
             let x = Float(sin(phase * 2)) * 0.19
             let y = Float(cos(phase * 2)) * 0.17
             let dark = scheme == .dark
-            let milk = dark ? Color(red: 0.035, green: 0.075, blue: 0.08) : Color(red: 1, green: 0.995, blue: 0.97)
-            let mint = dark ? Color(red: 0.06, green: 0.21, blue: 0.18) : Color(red: 0.79, green: 0.97, blue: 0.90)
-            let sky = dark ? Color(red: 0.06, green: 0.14, blue: 0.22) : Color(red: 0.85, green: 0.93, blue: 1)
-            let jade = dark ? Color(red: 0.02, green: 0.29, blue: 0.23) : Color(red: 0.49, green: 0.84, blue: 0.73)
+            let milk = dark ? Color(red: 0.055, green: 0.105, blue: 0.115) : Color(red: 1, green: 0.995, blue: 0.97)
+            let mint = dark ? Color(red: 0.075, green: 0.25, blue: 0.215) : Color(red: 0.79, green: 0.97, blue: 0.90)
+            let sky = dark ? Color(red: 0.08, green: 0.175, blue: 0.265) : Color(red: 0.85, green: 0.93, blue: 1)
+            let jade = dark ? Color(red: 0.04, green: 0.335, blue: 0.275) : Color(red: 0.49, green: 0.84, blue: 0.73)
             let mesh: [SIMD2<Float>] = [
                 [0,0], [0.5-y,0], [1,0],
                 [0,0.5+x], [0.5+x,0.5+y], [1,0.5-x],
@@ -34,16 +34,35 @@ private struct Aurora: View {
 private struct ArchiveMark: Shape {
     func path(in rect: CGRect) -> Path {
         var p = Path()
-        p.addRoundedRect(in: CGRect(x: 5,y: 46,width: 90,height: 44), cornerSize: CGSize(width: 7,height: 7))
-        p.addRoundedRect(in: CGRect(x: 36,y: 60,width: 28,height: 10), cornerSize: CGSize(width: 3,height: 3))
-        for line: [CGPoint] in [
-            [.init(x:6,y:49),.init(x:18,y:30)],
-            [.init(x:94,y:49),.init(x:82,y:30)],
-            [.init(x:18,y:46),.init(x:18,y:19),.init(x:64,y:19),.init(x:82,y:35),.init(x:82,y:46)],
-            [.init(x:64,y:19),.init(x:64,y:35),.init(x:81,y:35)],
-            [.init(x:28,y:19),.init(x:28,y:8),.init(x:74,y:8),.init(x:74,y:26)],
-            [.init(x:28,y:34),.init(x:52,y:34)]
-        ] { p.addLines(line) }
+        // Keep the side walls behind the sheets, with one continuous front edge.
+        p.addRoundedRect(in: CGRect(x: 6, y: 48, width: 88, height: 42),
+                         cornerSize: CGSize(width: 9, height: 9))
+        p.addRoundedRect(in: CGRect(x: 36, y: 62, width: 28, height: 10),
+                         cornerSize: CGSize(width: 5, height: 5))
+        p.move(to: CGPoint(x: 7, y: 53))
+        p.addLine(to: CGPoint(x: 19, y: 32))
+        p.move(to: CGPoint(x: 93, y: 53))
+        p.addLine(to: CGPoint(x: 81, y: 32))
+
+        p.move(to: CGPoint(x: 29, y: 19))
+        p.addLine(to: CGPoint(x: 29, y: 15))
+        p.addQuadCurve(to: CGPoint(x: 35, y: 9), control: CGPoint(x: 29, y: 9))
+        p.addLine(to: CGPoint(x: 69, y: 9))
+        p.addQuadCurve(to: CGPoint(x: 75, y: 15), control: CGPoint(x: 75, y: 9))
+        p.addLine(to: CGPoint(x: 75, y: 28))
+
+        p.move(to: CGPoint(x: 19, y: 48))
+        p.addLine(to: CGPoint(x: 19, y: 26))
+        p.addQuadCurve(to: CGPoint(x: 26, y: 19), control: CGPoint(x: 19, y: 19))
+        p.addLine(to: CGPoint(x: 65, y: 19))
+        p.addLine(to: CGPoint(x: 81, y: 34))
+        p.addLine(to: CGPoint(x: 81, y: 48))
+        p.move(to: CGPoint(x: 65, y: 19))
+        p.addLine(to: CGPoint(x: 65, y: 31))
+        p.addQuadCurve(to: CGPoint(x: 68, y: 34), control: CGPoint(x: 65, y: 34))
+        p.addLine(to: CGPoint(x: 81, y: 34))
+        p.move(to: CGPoint(x: 30, y: 34))
+        p.addLine(to: CGPoint(x: 52, y: 34))
         return p.applying(.init(scaleX: rect.width / 100, y: rect.height / 100))
     }
 }
@@ -61,7 +80,30 @@ private struct ActionStyle: ViewModifier {
     }
 }
 
+private enum DemoTheme: String, CaseIterable {
+    case system, light, dark
+
+    var scheme: ColorScheme? {
+        switch self {
+        case .system: return nil
+        case .light: return .light
+        case .dark: return .dark
+        }
+    }
+
+    var title: String {
+        switch self {
+        case .system: return "Системная"
+        case .light: return "Светлая"
+        case .dark: return "Тёмная"
+        }
+    }
+}
+
 private struct Login: View {
+    @AppStorage("demo.theme") private var theme: DemoTheme = .system
+    @Environment(\.accessibilityReduceMotion) private var reducedMotion
+    @Environment(\.dynamicTypeSize) private var textSize
     @Environment(\.colorScheme) var scheme
     @State private var returning = false
     @State private var password = false
@@ -82,28 +124,39 @@ private struct Login: View {
                     VStack(spacing: 18) {
                         Spacer(minLength: 4)
                         if focus == nil {
-                            ArchiveMark().stroke(accent, style: .init(lineWidth: 4, lineCap: .round, lineJoin: .round))
+                            ArchiveMark().stroke(accent, style: .init(lineWidth: 3.2, lineCap: .round, lineJoin: .round))
                                 .frame(width: 86, height: 86).accessibilityHidden(true)
                         }
                         VStack(spacing: 8) {
                             Text("Умный архив").font(.largeTitle.bold())
                             if focus == nil {
-                                Text("Все важные документы в одном месте").font(.body)
-                                    .foregroundStyle(.secondary).frame(maxWidth: 280)
+                                Text("Все важные документы\nв одном месте").font(.body)
+                                    .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                             }
                         }.multilineTextAlignment(.center)
                         Spacer(minLength: 14)
-                        if password { fields } else { choices }
-                        Button("Забыли пароль?") { notice = "Восстановление пароля" }
-                        if !password {
-                            VStack(spacing: 0) {
-                                ForEach(["Условия использования", "Политика конфиденциальности"], id: \.self) { text in
-                                    Button { notice = text } label: {
-                                        Text(text).underline().frame(minHeight: 44)
-                                    }
-                                }
-                            }.font(.footnote).foregroundStyle(.secondary)
+                        // Both panels participate in layout so switching never moves the brand.
+                        ZStack(alignment: .top) {
+                            VStack(spacing: 12) {
+                                choices
+                                recovery
+                                legalLinks
+                            }
+                            .opacity(password ? 0 : 1)
+                            .offset(x: password && !reducedMotion ? -32 : 0)
+                            .allowsHitTesting(!password)
+                            .accessibilityHidden(password)
+
+                            VStack(spacing: 12) {
+                                fields
+                                recovery
+                            }
+                            .opacity(password ? 1 : 0)
+                            .offset(x: !password && !reducedMotion ? 32 : 0)
+                            .allowsHitTesting(password)
+                            .accessibilityHidden(!password)
                         }
+                        .animation(reducedMotion ? nil : .easeInOut(duration: 0.30), value: password)
                     }
                     .padding(.horizontal, 22).padding(.vertical, 16)
                     .frame(maxWidth: 520).frame(minHeight: geo.size.height)
@@ -124,14 +177,57 @@ private struct Login: View {
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu("Демо", systemImage: "slider.horizontal.3") {
-                        Toggle("Сохранённая сессия", isOn: $returning)
-                    }.labelStyle(.titleAndIcon).disabled(password)
+                        Picker("Тема", selection: $theme) {
+                            ForEach(DemoTheme.allCases, id: \.self) { mode in
+                                Text(mode.title).tag(mode)
+                            }
+                        }.pickerStyle(.inline)
+                        if !password {
+                            Divider()
+                            Toggle("Сохранённая сессия", isOn: $returning)
+                        }
+                    }.accessibilityLabel("Демо и тема оформления")
                 }
             }
             .alert(notice ?? "", isPresented: Binding(get: { notice != nil }, set: { if !$0 { notice = nil } })) {
                 Button("Закрыть", role: .cancel) {}
             } message: { Text("Демонстрация интерфейса. Внешние действия отключены.") }
-        }.tint(accent)
+        }
+        .tint(accent)
+        .preferredColorScheme(theme.scheme)
+    }
+
+    private var recovery: some View {
+        Button { notice = "Восстановление пароля" } label: {
+            Text("Забыли пароль?").frame(minHeight: 44)
+        }
+    }
+
+    private var legalLinks: some View {
+        let layout = textSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(spacing: 0))
+            : AnyLayout(HStackLayout(spacing: 12))
+        return layout {
+            ForEach(["Условия использования", "Политика конфиденциальности"], id: \.self) { text in
+                Button { notice = text } label: {
+                    Text(text).underline().multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+            }
+        }
+        .font(.footnote)
+        .foregroundStyle(.secondary)
+    }
+
+    private func passwordButton(_ action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text("Войти по паролю").font(.headline).foregroundStyle(.primary)
+                .frame(maxWidth: .infinity, minHeight: 40)
+        }
+        .modifier(ActionStyle(primary: false))
+        .buttonBorderShape(.capsule)
     }
 
     private var choices: some View {
@@ -150,10 +246,7 @@ private struct Login: View {
                         .background(.black, in: Capsule())
                 }.buttonStyle(.plain)
             }
-            Button { password = true } label: {
-                Text("Войти по паролю").foregroundStyle(.primary)
-                    .frame(maxWidth: .infinity, minHeight: 40)
-            }.modifier(ActionStyle(primary: false))
+            passwordButton { password = true }
         }.font(.headline).buttonBorderShape(.capsule)
     }
 
@@ -169,10 +262,12 @@ private struct Login: View {
                 Divider()
                 SecureField("Пароль", text: $secret).focused($focus, equals: .secret)
                     .submitLabel(.done).onSubmit { focus = nil }.padding(.vertical, 16)
-            }.padding(.horizontal, 18).background(Color(uiColor: .systemBackground).opacity(0.82), in: RoundedRectangle(cornerRadius: 20))
-            Button { focus = nil; notice = "Вход · Демо" } label: {
-                Text("Войти по паролю").font(.headline).frame(maxWidth: .infinity, minHeight: 40)
-            }.modifier(ActionStyle(primary: true)).disabled(email.isEmpty || secret.isEmpty)
+            }
+            .padding(.horizontal, 18)
+            .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .disabled(!password)
+            passwordButton { focus = nil; notice = "Вход · Демо" }
+                .disabled(!password || email.isEmpty || secret.isEmpty)
         }
     }
 }
