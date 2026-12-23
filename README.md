@@ -8,4 +8,4 @@
 
 GitHub Actions → iPhone demo → успешный запуск ветки feat/login-demo → Artifacts → SmartArchiveDesign. Извлеките SmartArchiveDesign.ipa и откройте его в Sideloadly. Проверьте, что при подписи используется отдельный идентификатор com.lukinish.smartarchdesign, отличный от основного приложения.
 
-Запуск при push в feat/login-demo. Ручной запуск станет доступен после включения workflow в основную ветку. Локально на macOS с Xcode 26 и Homebrew выполните `bash build.sh`. Проект генерируется XcodeGen.
+Запуск при push в feat/login-demo. Ручной запуск станет доступен после включения workflow в основную ветку. Локально на macOS с Xcode 26 откройте SmartArchiveDesign.xcodeproj или выполните `bash build.sh`. В CI используется macos-15-intel с Xcode 26.

@@ -7,19 +7,26 @@ permissions:
   contents: read
 jobs:
   ipa:
-    runs-on: macos-26
-    timeout-minutes: 15
+    runs-on: macos-15-intel
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
       - name: Select Xcode 26
         run: |
+          set -euo pipefail
           app=$(ls -d /Applications/Xcode_26*.app | grep -E 'Xcode_26(\.[0-9]+)*\.app$' | sort -V | tail -1)
-          test -d "$app/Contents/Developer"
-          echo "DEVELOPER_DIR=$app/Contents/Developer" >> "$GITHUB_ENV"
-      - name: Build unsigned device app
-        run: bash build.sh
+          export DEVELOPER_DIR="$app/Contents/Developer"
+          test -d "$DEVELOPER_DIR"
+          echo "DEVELOPER_DIR=$DEVELOPER_DIR" >> "$GITHUB_ENV"
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+          plutil -lint SmartArchiveDesign.xcodeproj/project.pbxproj
+      - name: Compile SwiftUI for iPhone
+        run: bash build.sh compile
+      - name: Package unsigned IPA
+        run: bash build.sh package
       - uses: actions/upload-artifact@v4
         with:
           name: SmartArchiveDesign
