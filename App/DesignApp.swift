@@ -68,14 +68,11 @@ private struct ArchiveMark: Shape {
 }
 
 private struct ActionStyle: ViewModifier {
-    let primary: Bool
     @ViewBuilder func body(content: Content) -> some View {
         if #available(iOS 26, *) {
-            if primary { content.buttonStyle(.glassProminent) }
-            else { content.buttonStyle(.glass) }
+            content.buttonStyle(.glass)
         } else {
-            if primary { content.buttonStyle(.borderedProminent) }
-            else { content.buttonStyle(.bordered) }
+            content.buttonStyle(.bordered)
         }
     }
 }
@@ -226,7 +223,7 @@ private struct Login: View {
             Text("Войти по паролю").font(.headline).foregroundStyle(.primary)
                 .frame(maxWidth: .infinity, minHeight: 40)
         }
-        .modifier(ActionStyle(primary: false))
+        .modifier(ActionStyle())
         .buttonBorderShape(.capsule)
     }
 
@@ -235,8 +232,9 @@ private struct Login: View {
             if returning {
                 Button { notice = "Разблокировка · Демо" } label: {
                     Label("Разблокировать архив", systemImage: "faceid")
+                        .foregroundStyle(.primary)
                         .frame(maxWidth: .infinity, minHeight: 40)
-                }.modifier(ActionStyle(primary: true))
+                }.modifier(ActionStyle())
             } else {
                 Button { notice = "Яндекс ID · Демо" } label: {
                     HStack {
@@ -250,21 +248,62 @@ private struct Login: View {
         }.font(.headline).buttonBorderShape(.capsule)
     }
 
+    private var fieldEdge: Color {
+        scheme == .dark
+            ? Color(red: 0.53, green: 0.67, blue: 0.68)
+            : Color(red: 0.28, green: 0.42, blue: 0.41)
+    }
+
+    private func fieldRow<Control: View>(_ title: String, field: Field,
+                                         @ViewBuilder control: () -> Control) -> some View {
+        let stacked = textSize >= .xLarge
+        let layout = stacked
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+            : AnyLayout(HStackLayout(spacing: 12))
+        return layout {
+            Text(title)
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(focus == field ? accent : Color.primary.opacity(0.82))
+                .frame(width: stacked ? nil : 66, alignment: .leading)
+                .accessibilityHidden(true)
+            control()
+                .textFieldStyle(.plain)
+                .foregroundStyle(Color.primary)
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+        }
+        .padding(.vertical, stacked ? 10 : 5)
+        .contentShape(Rectangle())
+        .onTapGesture { focus = field }
+    }
+
     private var fields: some View {
-        VStack(spacing: 12) {
+        let outline = RoundedRectangle(cornerRadius: 20, style: .continuous)
+        let surface = scheme == .dark ? Color(red: 0.065, green: 0.12, blue: 0.14) : Color.white
+        return VStack(spacing: 12) {
             Text("Демо · Используйте только вымышленные данные").font(.footnote)
                 .foregroundStyle(.secondary).multilineTextAlignment(.center)
             VStack(spacing: 0) {
-                TextField("Email", text: $email).keyboardType(.emailAddress)
-                    .textInputAutocapitalization(.never).autocorrectionDisabled()
-                    .focused($focus, equals: .email).submitLabel(.next)
-                    .onSubmit { focus = .secret }.padding(.vertical, 16)
-                Divider()
-                SecureField("Пароль", text: $secret).focused($focus, equals: .secret)
-                    .submitLabel(.done).onSubmit { focus = nil }.padding(.vertical, 16)
+                fieldRow("Email", field: .email) {
+                    TextField("Email", text: $email, prompt: Text("Адрес почты"))
+                        .keyboardType(.emailAddress)
+                        .textInputAutocapitalization(.never).autocorrectionDisabled()
+                        .focused($focus, equals: .email).submitLabel(.next)
+                        .onSubmit { focus = .secret }
+                }
+                Rectangle().fill(fieldEdge.opacity(0.72)).frame(height: 1)
+                fieldRow("Пароль", field: .secret) {
+                    SecureField("Пароль", text: $secret, prompt: Text("Введите пароль"))
+                        .focused($focus, equals: .secret)
+                        .submitLabel(.done).onSubmit { focus = nil }
+                }
             }
             .padding(.horizontal, 18)
-            .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .background(surface.opacity(0.86), in: outline)
+            .background(.thinMaterial, in: outline)
+            .overlay {
+                outline.strokeBorder(focus == nil ? fieldEdge : accent, lineWidth: focus == nil ? 1 : 2)
+                    .allowsHitTesting(false)
+            }
             .disabled(!password)
             passwordButton { focus = nil; notice = "Вход · Демо" }
                 .disabled(!password || email.isEmpty || secret.isEmpty)
