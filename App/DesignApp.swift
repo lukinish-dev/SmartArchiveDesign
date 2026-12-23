@@ -7,7 +7,7 @@ struct DesignApp: App {
     }
 }
 
-private struct Aurora: View {
+struct Aurora: View {
     @Environment(\.accessibilityReduceMotion) var still
     @Environment(\.colorScheme) var scheme
     var body: some View {
@@ -31,7 +31,7 @@ private struct Aurora: View {
     }
 }
 
-private struct ArchiveMark: Shape {
+struct ArchiveMark: Shape {
     func path(in rect: CGRect) -> Path {
         var p = Path()
         // Keep the side walls behind the sheets, with one continuous front edge.
@@ -77,7 +77,7 @@ private struct ActionStyle: ViewModifier {
     }
 }
 
-private enum DemoTheme: String, CaseIterable {
+enum DemoTheme: String, CaseIterable {
     case system, light, dark
 
     var scheme: ColorScheme? {
@@ -102,6 +102,7 @@ private struct Login: View {
     @Environment(\.accessibilityReduceMotion) private var reducedMotion
     @Environment(\.dynamicTypeSize) private var textSize
     @Environment(\.colorScheme) var scheme
+    @State private var home = false
     @State private var returning = false
     @State private var password = false
     @State private var notice: String?
@@ -115,6 +116,26 @@ private struct Login: View {
     }
 
     var body: some View {
+        Group {
+            if home {
+                ArchiveHome(theme: $theme, accent: accent) { home = false }
+            } else {
+                loginScreen
+            }
+        }
+        .tint(accent)
+        .preferredColorScheme(theme.scheme)
+    }
+
+    private func enterDemo() {
+        focus = nil
+        password = false
+        email = "demo@example.invalid"
+        secret = "sample"
+        home = true
+    }
+
+    private var loginScreen: some View {
         NavigationStack {
             GeometryReader { geo in
                 ScrollView {
@@ -190,8 +211,6 @@ private struct Login: View {
                 Button("Закрыть", role: .cancel) {}
             } message: { Text("Демонстрация интерфейса. Внешние действия отключены.") }
         }
-        .tint(accent)
-        .preferredColorScheme(theme.scheme)
     }
 
     private var recovery: some View {
@@ -230,13 +249,13 @@ private struct Login: View {
     private var choices: some View {
         VStack(spacing: 12) {
             if returning {
-                Button { notice = "Разблокировка · Демо" } label: {
+                Button { enterDemo() } label: {
                     Label("Разблокировать архив", systemImage: "faceid")
                         .foregroundStyle(.primary)
                         .frame(maxWidth: .infinity, minHeight: 40)
                 }.modifier(ActionStyle())
             } else {
-                Button { notice = "Яндекс ID · Демо" } label: {
+                Button { enterDemo() } label: {
                     HStack {
                         Text("Я").font(.headline).frame(width: 26, height: 26).background(.red, in: Circle())
                         Text("Войти с Яндекс ID")
@@ -305,7 +324,7 @@ private struct Login: View {
                     .allowsHitTesting(false)
             }
             .disabled(!password)
-            passwordButton { focus = nil; notice = "Вход · Демо" }
+            passwordButton { enterDemo() }
                 .disabled(!password || email.isEmpty || secret.isEmpty)
         }
     }

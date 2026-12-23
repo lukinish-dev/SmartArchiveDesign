@@ -1,7 +1,7 @@
 name: iPhone demo
 on:
   push:
-    branches: [feat/login-demo]
+    branches: [feat/home-demo]
   workflow_dispatch:
 permissions:
   contents: read
