@@ -1,0 +1,27 @@
+name: iPhone demo
+on:
+  push:
+    branches: [feat/login-demo]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  ipa:
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Select Xcode 26
+        run: |
+          app=$(ls -d /Applications/Xcode_26*.app | grep -E 'Xcode_26(\.[0-9]+)*\.app$' | sort -V | tail -1)
+          test -d "$app/Contents/Developer"
+          echo "DEVELOPER_DIR=$app/Contents/Developer" >> "$GITHUB_ENV"
+      - name: Build unsigned device app
+        run: bash build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SmartArchiveDesign
+          path: SmartArchiveDesign.ipa
+          if-no-files-found: error
