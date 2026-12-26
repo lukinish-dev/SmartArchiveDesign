@@ -12,7 +12,7 @@ private enum ArchiveTab: String, CaseIterable {
     }
 }
 
-private struct ControlSurface<S: Shape>: ViewModifier {
+struct ControlSurface<S: Shape>: ViewModifier {
     let shape: S
     @Environment(\.accessibilityReduceTransparency) private var opaque
 
@@ -41,6 +41,9 @@ struct ArchiveHome: View {
     @State private var draft = ""
     @State private var notice: String?
     @State private var showingUpload = false
+    @State private var filters = ArchiveFilters()
+    @State private var favorites = DemoDocument.favorites
+    @State private var editFavorites = false
     @State private var rotation = 0.0
 
     private var dark: Bool { scheme == .dark }
@@ -50,11 +53,30 @@ struct ArchiveHome: View {
         TabView(selection: $tab) {
             ForEach(ArchiveTab.allCases, id: \.self) { item in
                 Tab(item.rawValue, systemImage: item.icon, value: item) {
-                    page(item)
+                    NavigationStack {
+                        page(item)
+                            .toolbar(.hidden, for: .navigationBar)
+                            .navigationDestination(for: DemoDocument.self) { document in
+                                DocumentDetails(document: document, accent: accent)
+                            }
+                    }
+                    .safeAreaInset(edge: .bottom, spacing: 0) {
+                        if tab == item {
+                            composer
+                                .padding(.horizontal, 16)
+                                .padding(.vertical, 8)
+                        }
+                    }
+                    .toolbar(composing ? .hidden : .visible, for: .tabBar)
                 }
             }
         }
         .tint(accent)
+        .sheet(isPresented: $editFavorites) {
+            FavoritesOrder(documents: $favorites)
+                .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
+        }
         .sheet(isPresented: $showingUpload) {
             UploadOptions(accent: accent)
                 .presentationDetents(type.isAccessibilitySize ? [.large] : [.fraction(0.55), .large])
@@ -73,30 +95,26 @@ struct ArchiveHome: View {
         let content = ScrollView {
             if item == .home {
                 dashboard
+            } else if item == .documents {
+                DocumentRows(filters: $filters)
             } else {
                 ContentUnavailableView(item.rawValue, systemImage: item.icon,
-                    description: Text("В этой демоверсии доступна только главная."))
+                    description: Text("Этот раздел пока недоступен в демоверсии."))
                     .padding(.top, 56)
             }
         }
+        .id(item == .documents ? filters : ArchiveFilters())
         .scrollDismissesKeyboard(.interactively)
 
         return Group {
             if #available(iOS 26, *) {
                 content
-                    .safeAreaBar(edge: .top, spacing: 0) { header }
+                    .safeAreaBar(edge: .top, spacing: 0) { topBar(item) }
                     .scrollEdgeEffectStyle(.soft, for: .top)
             } else {
                 content.safeAreaInset(edge: .top, spacing: 0) {
-                    header.background(.thinMaterial, ignoresSafeAreaEdges: .top)
+                    topBar(item).background(.thinMaterial, ignoresSafeAreaEdges: .top)
                 }
-            }
-        }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            if tab == item {
-                composer
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 8)
             }
         }
         .background {
@@ -105,19 +123,27 @@ struct ArchiveHome: View {
                 Aurora().opacity(0.36)
             }.ignoresSafeArea()
         }
-        .toolbar(composing ? .hidden : .visible, for: .tabBar)
     }
 
-    private var header: some View {
+    private func topBar(_ item: ArchiveTab) -> some View {
+        VStack(spacing: 0) {
+            header(item)
+            if item == .documents {
+                DocumentFilters(filters: $filters, accent: accent)
+            }
+        }
+    }
+
+    private func header(_ item: ArchiveTab) -> some View {
         HStack(spacing: 10) {
             ArchiveMark()
                 .stroke(accent, style: .init(lineWidth: 1.8, lineCap: .round, lineJoin: .round))
                 .frame(width: 38, height: 38)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
-                Text("Мой архив").font(.title3.bold()).accessibilityAddTraits(.isHeader)
-                if !type.isAccessibilitySize {
-                    Text("Всё важное под рукой").font(.footnote).foregroundStyle(.secondary)
+                Text(item == .home ? "Мой архив" : item.rawValue).font(.title3.bold()).accessibilityAddTraits(.isHeader)
+                if !type.isAccessibilitySize && item != .more {
+                    Text(item == .documents ? "Документы и оригиналы" : "Всё важное под рукой").font(.footnote).foregroundStyle(.secondary)
                 }
             }
             .fixedSize(horizontal: false, vertical: true)
@@ -167,10 +193,10 @@ struct ArchiveHome: View {
                     }
                     .font(.headline).accessibilityAddTraits(.isHeader)
                     Spacer(minLength: 6)
-                    Button("Изменить") {}.font(.subheadline).disabled(true)
+                    Button("Изменить") { composing = false; editFavorites = true }.font(.subheadline)
                         .frame(minHeight: 44)
                 }
-                Text("Избранное пока недоступно.").foregroundStyle(.secondary)
+                FavoriteCards(documents: favorites)
             }
             VStack(alignment: .leading, spacing: 9) {
                 Text("Последняя загрузка").font(.headline).accessibilityAddTraits(.isHeader)

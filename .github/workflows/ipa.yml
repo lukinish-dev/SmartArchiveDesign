@@ -1,7 +1,7 @@
 name: iPhone demo
 on:
   push:
-    branches: [feat/home-upload-sheet]
+    branches: [feat/documents-favorites]
   workflow_dispatch:
 permissions:
   contents: read
