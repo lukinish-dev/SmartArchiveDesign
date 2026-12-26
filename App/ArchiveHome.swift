@@ -36,7 +36,6 @@ struct ArchiveHome: View {
     @Environment(\.dynamicTypeSize) private var type
     @Environment(\.accessibilityReduceMotion) private var still
     @Environment(\.accessibilityReduceTransparency) private var opaque
-    @Namespace private var selection
     @FocusState private var composing: Bool
     @State private var tab = ArchiveTab.home
     @State private var draft = ""
@@ -62,7 +61,7 @@ struct ArchiveHome: View {
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 VStack(spacing: 12) {
                     composer
-                    if !composing { navigation }
+                    if !composing { ArchiveNavigation(tab: $tab, accent: accent) }
                 }
                 .padding(.horizontal, 16)
                 .padding(.vertical, 8)
@@ -133,8 +132,14 @@ struct ArchiveHome: View {
         VStack(alignment: .leading, spacing: 20) {
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
-                    Label("Избранное", systemImage: "bookmark")
-                        .font(.headline).accessibilityAddTraits(.isHeader)
+                    Label {
+                        Text("Избранное")
+                    } icon: {
+                        Image(systemName: "bookmark.fill")
+                            .foregroundStyle(dark ? Color(red: 1, green: 0.81, blue: 0.29)
+                                                  : Color(red: 0.69, green: 0.45, blue: 0.01))
+                    }
+                    .font(.headline).accessibilityAddTraits(.isHeader)
                     Spacer(minLength: 6)
                     Button("Изменить") {}.font(.subheadline).disabled(true)
                         .frame(minHeight: 44)
@@ -143,12 +148,13 @@ struct ArchiveHome: View {
             }
             VStack(alignment: .leading, spacing: 9) {
                 Text("Последняя загрузка").font(.headline).accessibilityAddTraits(.isHeader)
-                card("doc.text", "Последняя отправка", "Доставка")
+                card("doc.text.fill", color: dark ? .cyan : .blue, "Последняя отправка", "Доставка")
             }
             VStack(alignment: .leading, spacing: 9) {
                 Text("Требует решения").font(.headline).accessibilityAddTraits(.isHeader)
                 Button { notice = "Предложения персон · Демо" } label: {
-                    card("person.2", "Предложения персон", "Для подтверждения: 2", link: true)
+                    card("person.2.fill", color: dark ? Color(red: 0.75, green: 0.59, blue: 1) : .purple,
+                         "Предложения персон", "Для подтверждения: 2", link: true)
                 }.buttonStyle(.plain)
             }
             VStack(alignment: .leading, spacing: 9) {
@@ -157,7 +163,8 @@ struct ArchiveHome: View {
                     Spacer(minLength: 6)
                     Text("Планируется").font(.footnote).foregroundStyle(.secondary)
                 }
-                card("calendar", "Напоминания пока не подключены",
+                card("calendar", color: dark ? .orange : Color(red: 0.83, green: 0.34, blue: 0.02),
+                     "Напоминания пока не подключены",
                      "Даты и сроки не подставляются автоматически.")
             }
             let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""
@@ -169,11 +176,11 @@ struct ArchiveHome: View {
         .contentShape(Rectangle()).onTapGesture { composing = false }
     }
 
-    private func card(_ icon: String, _ title: String, _ detail: String, link: Bool = false) -> some View {
-        let surface = dark ? Color(red: 0.095, green: 0.155, blue: 0.168) : Color.white
+    private func card(_ icon: String, color: Color, _ title: String, _ detail: String, link: Bool = false) -> some View {
+        let surface = dark ? Color(red: 0.135, green: 0.137, blue: 0.153) : Color.white
         return HStack(spacing: 12) {
             Image(systemName: icon).font(.system(size: 21, weight: .medium))
-                .foregroundStyle(accent).frame(width: 28).accessibilityHidden(true)
+                .foregroundStyle(color).frame(width: 28).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
                 Text(title).font(.body.weight(.semibold))
                 Text(detail).font(.subheadline).foregroundStyle(.secondary)
@@ -230,36 +237,121 @@ struct ArchiveHome: View {
         }
         .buttonStyle(.plain)
     }
+}
 
-    private var navigation: some View {
-        HStack(spacing: 0) {
-            ForEach(ArchiveTab.allCases, id: \.self) { item in
-                let selected = item == tab
-                Button {
-                    withAnimation(still ? nil : .snappy(duration: 0.32)) { tab = item }
-                } label: {
-                    VStack(spacing: 4) {
-                        Image(systemName: item.icon).font(.system(size: 20, weight: .medium))
-                        Text(item.rawValue).font(.caption.weight(.semibold))
-                            .lineLimit(1).minimumScaleFactor(0.78)
+// The rail and the lens are siblings so that the rail does not flatten the moving glass.
+private struct ArchiveNavigation: View {
+    @Binding var tab: ArchiveTab
+    let accent: Color
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceMotion) private var still
+    @Environment(\.accessibilityReduceTransparency) private var opaque
+    @Environment(\.layoutDirection) private var direction
+    @GestureState private var finger: CGFloat?
+
+    private let tabs = ArchiveTab.allCases
+    private var pressed: Bool { finger != nil }
+    private var dark: Bool { scheme == .dark }
+    private var selected: Int { tabs.firstIndex(of: tab) ?? 0 }
+
+    var body: some View {
+        GeometryReader { geo in
+            let cell = max(1, geo.size.width / CGFloat(tabs.count))
+            let position = finger ?? CGFloat(selected)
+            let stretch = pressed && !still ? abs(position - position.rounded()) : 0
+            let width = cell * (1 + stretch * 0.16)
+            let height: CGFloat = pressed && !still ? 61 : 54
+            let origin = position * cell + (cell - width) / 2
+            let offset = direction == .rightToLeft ? -origin : origin
+
+            ZStack(alignment: .leading) {
+                Color.clear
+                    .padding(5)
+                    .modifier(ControlSurface(shape: Capsule()))
+                    .padding(-5)
+                lens
+                    .frame(width: width, height: height)
+                    .offset(x: offset)
+                labels.foregroundStyle(dark ? Color.white : Color(white: 0.18))
+                // Clip both glyph and caption to the actual position of the moving lens.
+                labels.foregroundStyle(accent)
+                    .mask(alignment: .leading) {
+                        Capsule().frame(width: width, height: height)
+                            .offset(x: offset)
                     }
-                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-                    .foregroundStyle(selected ? accent : Color.secondary)
-                    .frame(maxWidth: .infinity, minHeight: 54)
-                    .contentShape(Capsule())
-                    .background {
-                        if selected {
-                            Capsule().fill(Color.mint.opacity(dark ? 0.20 : 0.19))
-                                .matchedGeometryEffect(id: "tab", in: selection)
-                        }
-                    }
+            }
+            .frame(width: geo.size.width, height: geo.size.height)
+            .contentShape(Rectangle())
+            .gesture(scrub(cell: cell))
+            .animation(still ? nil : .spring(duration: 0.32, bounce: 0.15), value: pressed)
+            .animation(still ? nil : .snappy(duration: 0.30), value: tab)
+        }
+        .frame(height: 54)
+        .padding(5)
+        .accessibilityRepresentation {
+            HStack(spacing: 0) {
+                ForEach(tabs, id: \.self) { item in
+                    Button(item.rawValue) { tab = item }
+                        .frame(maxWidth: .infinity, minHeight: 54)
+                        .accessibilityAddTraits(item == tab ? .isSelected : [])
                 }
-                .accessibilityLabel(item.rawValue)
-                .accessibilityAddTraits(selected ? .isSelected : [])
             }
         }
-        .buttonStyle(.plain)
-        .padding(5)
-        .modifier(ControlSurface(shape: Capsule()))
+    }
+
+    private var labels: some View {
+        HStack(spacing: 0) {
+            ForEach(tabs, id: \.self) { item in
+                VStack(spacing: 4) {
+                    Image(systemName: item.icon).font(.system(size: 20, weight: .medium))
+                    Text(item.rawValue).font(.caption.weight(.semibold))
+                        .lineLimit(1).minimumScaleFactor(0.78)
+                }
+                .frame(maxWidth: .infinity, minHeight: 54)
+            }
+        }
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+    }
+
+    private var lens: some View {
+        ZStack {
+            if opaque {
+                Capsule().fill(Color(white: dark ? 0.27 : 0.87))
+            } else if #available(iOS 26, *) {
+                Capsule().fill(Color.white.opacity(dark ? 0.09 : 0.32))
+                    .glassEffect(.clear, in: Capsule())
+            } else {
+                Capsule().fill(.thinMaterial)
+            }
+        }
+        .overlay {
+            Capsule().strokeBorder(
+                LinearGradient(colors: [.white.opacity(pressed ? 0.56 : 0.32), .white.opacity(0.05),
+                                        .white.opacity(0.20)], startPoint: .topLeading, endPoint: .bottomTrailing),
+                lineWidth: 0.8)
+        }
+        .shadow(color: .black.opacity(pressed ? 0.17 : 0.09), radius: pressed ? 7 : 3, y: 2)
+    }
+
+    private func scrub(cell: CGFloat) -> some Gesture {
+        DragGesture(minimumDistance: 0)
+            .updating($finger) { value, state, _ in
+                state = position(for: value, cell: cell)
+            }
+            .onEnded { value in
+                tab = tabs[Int(position(for: value, cell: cell).rounded())]
+            }
+    }
+
+    // Keep the grab point when dragging the active tab from an edge.
+    private func position(for value: DragGesture.Value, cell: CGFloat) -> CGFloat {
+        let rtl = direction == .rightToLeft
+        let last = CGFloat(tabs.count - 1)
+        let start = value.startLocation.x / cell - 0.5
+        let logicalStart = rtl ? last - start : start
+        let travel = value.translation.width / cell * (rtl ? -1 : 1)
+        let grab = logicalStart - CGFloat(selected)
+        let correction = abs(grab) < 0.5 ? grab * max(0, 1 - abs(travel) * 2) : 0
+        return min(last, max(0, logicalStart + travel - correction))
     }
 }

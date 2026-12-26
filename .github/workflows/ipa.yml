@@ -1,7 +1,7 @@
 name: iPhone demo
 on:
   push:
-    branches: [feat/home-demo]
+    branches: [feat/home-glass-tabs]
   workflow_dispatch:
 permissions:
   contents: read
