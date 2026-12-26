@@ -40,6 +40,7 @@ struct ArchiveHome: View {
     @State private var tab = ArchiveTab.home
     @State private var draft = ""
     @State private var notice: String?
+    @State private var showingUpload = false
     @State private var rotation = 0.0
 
     private var dark: Bool { scheme == .dark }
@@ -54,6 +55,11 @@ struct ArchiveHome: View {
             }
         }
         .tint(accent)
+        .sheet(isPresented: $showingUpload) {
+            UploadOptions(accent: accent)
+                .presentationDetents(type.isAccessibilitySize ? [.large] : [.fraction(0.55), .large])
+                .presentationDragIndicator(.visible)
+        }
         .alert(notice ?? "", isPresented: Binding(
             get: { notice != nil }, set: { if !$0 { notice = nil } }
         )) {
@@ -64,24 +70,33 @@ struct ArchiveHome: View {
     }
 
     private func page(_ item: ArchiveTab) -> some View {
-        VStack(spacing: 0) {
-            header
-            ScrollView {
-                if item == .home {
-                    dashboard
-                } else {
-                    ContentUnavailableView(item.rawValue, systemImage: item.icon,
-                        description: Text("В этой демоверсии доступна только главная."))
-                        .padding(.top, 56)
+        let content = ScrollView {
+            if item == .home {
+                dashboard
+            } else {
+                ContentUnavailableView(item.rawValue, systemImage: item.icon,
+                    description: Text("В этой демоверсии доступна только главная."))
+                    .padding(.top, 56)
+            }
+        }
+        .scrollDismissesKeyboard(.interactively)
+
+        return Group {
+            if #available(iOS 26, *) {
+                content
+                    .safeAreaBar(edge: .top, spacing: 0) { header }
+                    .scrollEdgeEffectStyle(.soft, for: .top)
+            } else {
+                content.safeAreaInset(edge: .top, spacing: 0) {
+                    header.background(.thinMaterial, ignoresSafeAreaEdges: .top)
                 }
             }
-            .scrollDismissesKeyboard(.interactively)
-            .safeAreaInset(edge: .bottom, spacing: 0) {
-                if tab == item {
-                    composer
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 8)
-                }
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if tab == item {
+                composer
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 8)
             }
         }
         .background {
@@ -221,7 +236,10 @@ struct ArchiveHome: View {
 
     private var composer: some View {
         HStack(spacing: 9) {
-            Button { composing = false; notice = "Добавить документ · Демо" } label: {
+            Button {
+                composing = false
+                showingUpload = true
+            } label: {
                 Image(systemName: "plus").font(.system(size: 21, weight: .medium))
                     .frame(width: 46, height: 46).contentShape(Circle())
             }
@@ -245,7 +263,100 @@ struct ArchiveHome: View {
             .modifier(ControlSurface(shape: Circle()))
             .disabled(!hasText)
             .accessibilityLabel("Отправить вопрос")
+            if composing {
+                Button { composing = false } label: {
+                    Image(systemName: "keyboard.chevron.compact.down")
+                        .font(.system(size: 19, weight: .medium))
+                        .frame(width: 46, height: 46).contentShape(Circle())
+                }
+                .modifier(ControlSurface(shape: Circle()))
+                .accessibilityLabel("Скрыть клавиатуру")
+            }
         }
         .buttonStyle(.plain)
+    }
+}
+
+private struct UploadOptions: View {
+    let accent: Color
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var scheme
+    @State private var selection: String?
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 10) {
+                Text("Загрузить документ")
+                    .font(.title2.bold())
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityAddTraits(.isHeader)
+                Spacer(minLength: 0)
+                Button { dismiss() } label: {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 16, weight: .semibold))
+                        .frame(width: 44, height: 44)
+                        .contentShape(Circle())
+                }
+                .buttonStyle(.plain)
+                .modifier(ControlSurface(shape: Circle()))
+                .accessibilityLabel("Закрыть")
+            }
+            .padding(.horizontal, 18)
+            .padding(.top, 20).padding(.bottom, 10)
+
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    Text("До 20 страниц за отправку. Остальные останутся в черновике, который вмещает до 200 страниц.")
+                        .font(.subheadline)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text("Для разделения документов ИИ проверит фрагменты текста до отправки оригиналов.")
+                        .font(.footnote).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+
+                    source("Сканер Apple", symbol: "doc.viewfinder", tint: accent)
+                    Text("Для ручного затвора нажмите «Авто» и выберите ручной режим. Перед сохранением проверьте порядок страниц.")
+                        .font(.footnote).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.horizontal, 4)
+                    source("Фото", symbol: "photo.on.rectangle.angled",
+                           tint: scheme == .dark ? Color(red: 1, green: 0.53, blue: 0.69) : .pink)
+                    source("Файлы", symbol: "folder.fill", tint: scheme == .dark ? .cyan : .blue)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 18).padding(.top, 4).padding(.bottom, 22)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+        }
+        .tint(accent)
+        .alert(selection ?? "", isPresented: Binding(
+            get: { selection != nil }, set: { if !$0 { selection = nil } }
+        )) {
+            Button("Закрыть", role: .cancel) {}
+        } message: {
+            Text("Демо интерфейса. Сканирование, выбор и отправка документов отключены.")
+        }
+    }
+
+    private func source(_ title: String, symbol: String, tint: Color) -> some View {
+        Button { selection = title } label: {
+            HStack(spacing: 14) {
+                Image(systemName: symbol)
+                    .font(.system(size: 22, weight: .medium))
+                    .foregroundStyle(tint)
+                    .frame(width: 30)
+                    .accessibilityHidden(true)
+                Text(title).font(.body.weight(.semibold))
+                    .multilineTextAlignment(.leading)
+                Spacer(minLength: 4)
+                Image(systemName: "chevron.right")
+                    .font(.footnote.bold()).foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
+            }
+            .padding(.horizontal, 18).padding(.vertical, 12)
+            .frame(maxWidth: .infinity, minHeight: 58)
+            .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .modifier(ControlSurface(shape: RoundedRectangle(cornerRadius: 20, style: .continuous)))
     }
 }
