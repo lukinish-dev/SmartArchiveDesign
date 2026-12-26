@@ -7,7 +7,7 @@ permissions:
   contents: read
 jobs:
   ipa:
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -33,16 +33,17 @@ jobs:
           path: SmartArchiveDesign.ipa
           if-no-files-found: error
       - name: Preview the native tab bar on iOS 26
-        timeout-minutes: 6
+        timeout-minutes: 10
         run: |
           set -euo pipefail
+          set -x
           runtime=$(xcrun simctl list runtimes -j | python3 -c 'import json,sys; print(max(r["identifier"] for r in json.load(sys.stdin)["runtimes"] if r["isAvailable"] and ".iOS-26-" in r["identifier"]))')
           device=$(xcrun simctl create ArchivePreview com.apple.CoreSimulator.SimDeviceType.iPhone-15-Pro-Max "$runtime")
-          xcrun simctl boot "$device"
           xcodebuild -quiet -project SmartArchiveDesign.xcodeproj -target SmartArchiveDesign \
             -configuration Release -sdk iphonesimulator ONLY_ACTIVE_ARCH=NO ARCHS=arm64 \
             CONFIGURATION_BUILD_DIR="$RUNNER_TEMP/preview" build
           xcrun simctl bootstatus "$device" -b
+          xcrun simctl list devices booted
           xcrun simctl install "$device" "$RUNNER_TEMP/preview/SmartArchiveDesign.app"
           xcrun simctl ui "$device" appearance dark
           xcrun simctl launch "$device" com.lukinish.smartarchdesign -previewHome
