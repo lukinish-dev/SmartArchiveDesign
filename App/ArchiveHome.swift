@@ -46,25 +46,42 @@ struct ArchiveHome: View {
     private var hasText: Bool { !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
     var body: some View {
+        TabView(selection: $tab) {
+            ForEach(ArchiveTab.allCases, id: \.self) { item in
+                Tab(item.rawValue, systemImage: item.icon, value: item) {
+                    page(item)
+                }
+            }
+        }
+        .tint(accent)
+        .alert(notice ?? "", isPresented: Binding(
+            get: { notice != nil }, set: { if !$0 { notice = nil } }
+        )) {
+            Button("Закрыть", role: .cancel) {}
+        } message: {
+            Text("Это макет. Данные не отправляются, архив не меняется.")
+        }
+    }
+
+    private func page(_ item: ArchiveTab) -> some View {
         VStack(spacing: 0) {
             header
             ScrollView {
-                if tab == .home {
+                if item == .home {
                     dashboard
                 } else {
-                    ContentUnavailableView(tab.rawValue, systemImage: tab.icon,
+                    ContentUnavailableView(item.rawValue, systemImage: item.icon,
                         description: Text("В этой демоверсии доступна только главная."))
                         .padding(.top, 56)
                 }
             }
             .scrollDismissesKeyboard(.interactively)
             .safeAreaInset(edge: .bottom, spacing: 0) {
-                VStack(spacing: 12) {
+                if tab == item {
                     composer
-                    if !composing { ArchiveNavigation(tab: $tab, accent: accent) }
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 8)
                 }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 8)
             }
         }
         .background {
@@ -73,13 +90,7 @@ struct ArchiveHome: View {
                 Aurora().opacity(0.36)
             }.ignoresSafeArea()
         }
-        .alert(notice ?? "", isPresented: Binding(
-            get: { notice != nil }, set: { if !$0 { notice = nil } }
-        )) {
-            Button("Закрыть", role: .cancel) {}
-        } message: {
-            Text("Это макет. Данные не отправляются, архив не меняется.")
-        }
+        .toolbar(composing ? .hidden : .visible, for: .tabBar)
     }
 
     private var header: some View {
@@ -236,122 +247,5 @@ struct ArchiveHome: View {
             .accessibilityLabel("Отправить вопрос")
         }
         .buttonStyle(.plain)
-    }
-}
-
-// The rail and the lens are siblings so that the rail does not flatten the moving glass.
-private struct ArchiveNavigation: View {
-    @Binding var tab: ArchiveTab
-    let accent: Color
-    @Environment(\.colorScheme) private var scheme
-    @Environment(\.accessibilityReduceMotion) private var still
-    @Environment(\.accessibilityReduceTransparency) private var opaque
-    @Environment(\.layoutDirection) private var direction
-    @GestureState private var finger: CGFloat?
-
-    private let tabs = ArchiveTab.allCases
-    private var pressed: Bool { finger != nil }
-    private var dark: Bool { scheme == .dark }
-    private var selected: Int { tabs.firstIndex(of: tab) ?? 0 }
-
-    var body: some View {
-        GeometryReader { geo in
-            let cell = max(1, geo.size.width / CGFloat(tabs.count))
-            let position = finger ?? CGFloat(selected)
-            let stretch = pressed && !still ? abs(position - position.rounded()) : 0
-            let width = cell * (1 + stretch * 0.16)
-            let height: CGFloat = pressed && !still ? 61 : 54
-            let origin = position * cell + (cell - width) / 2
-            let offset = direction == .rightToLeft ? -origin : origin
-
-            ZStack(alignment: .leading) {
-                Color.clear
-                    .padding(5)
-                    .modifier(ControlSurface(shape: Capsule()))
-                    .padding(-5)
-                lens
-                    .frame(width: width, height: height)
-                    .offset(x: offset)
-                labels.foregroundStyle(dark ? Color.white : Color(white: 0.18))
-                // Clip both glyph and caption to the actual position of the moving lens.
-                labels.foregroundStyle(accent)
-                    .mask(alignment: .leading) {
-                        Capsule().frame(width: width, height: height)
-                            .offset(x: offset)
-                    }
-            }
-            .frame(width: geo.size.width, height: geo.size.height)
-            .contentShape(Rectangle())
-            .gesture(scrub(cell: cell))
-            .animation(still ? nil : .spring(duration: 0.32, bounce: 0.15), value: pressed)
-            .animation(still ? nil : .snappy(duration: 0.30), value: tab)
-        }
-        .frame(height: 54)
-        .padding(5)
-        .accessibilityRepresentation {
-            HStack(spacing: 0) {
-                ForEach(tabs, id: \.self) { item in
-                    Button(item.rawValue) { tab = item }
-                        .frame(maxWidth: .infinity, minHeight: 54)
-                        .accessibilityAddTraits(item == tab ? .isSelected : [])
-                }
-            }
-        }
-    }
-
-    private var labels: some View {
-        HStack(spacing: 0) {
-            ForEach(tabs, id: \.self) { item in
-                VStack(spacing: 4) {
-                    Image(systemName: item.icon).font(.system(size: 20, weight: .medium))
-                    Text(item.rawValue).font(.caption.weight(.semibold))
-                        .lineLimit(1).minimumScaleFactor(0.78)
-                }
-                .frame(maxWidth: .infinity, minHeight: 54)
-            }
-        }
-        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-    }
-
-    private var lens: some View {
-        ZStack {
-            if opaque {
-                Capsule().fill(Color(white: dark ? 0.27 : 0.87))
-            } else if #available(iOS 26, *) {
-                Capsule().fill(Color.white.opacity(dark ? 0.09 : 0.32))
-                    .glassEffect(.clear, in: Capsule())
-            } else {
-                Capsule().fill(.thinMaterial)
-            }
-        }
-        .overlay {
-            Capsule().strokeBorder(
-                LinearGradient(colors: [.white.opacity(pressed ? 0.56 : 0.32), .white.opacity(0.05),
-                                        .white.opacity(0.20)], startPoint: .topLeading, endPoint: .bottomTrailing),
-                lineWidth: 0.8)
-        }
-        .shadow(color: .black.opacity(pressed ? 0.17 : 0.09), radius: pressed ? 7 : 3, y: 2)
-    }
-
-    private func scrub(cell: CGFloat) -> some Gesture {
-        DragGesture(minimumDistance: 0)
-            .updating($finger) { value, state, _ in
-                state = position(for: value, cell: cell)
-            }
-            .onEnded { value in
-                tab = tabs[Int(position(for: value, cell: cell).rounded())]
-            }
-    }
-
-    // Keep the grab point when dragging the active tab from an edge.
-    private func position(for value: DragGesture.Value, cell: CGFloat) -> CGFloat {
-        let rtl = direction == .rightToLeft
-        let last = CGFloat(tabs.count - 1)
-        let start = value.startLocation.x / cell - 0.5
-        let logicalStart = rtl ? last - start : start
-        let travel = value.translation.width / cell * (rtl ? -1 : 1)
-        let grab = logicalStart - CGFloat(selected)
-        let correction = abs(grab) < 0.5 ? grab * max(0, 1 - abs(travel) * 2) : 0
-        return min(last, max(0, logicalStart + travel - correction))
     }
 }

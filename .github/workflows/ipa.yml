@@ -1,7 +1,7 @@
 name: iPhone demo
 on:
   push:
-    branches: [feat/home-glass-tabs]
+    branches: [feat/home-system-tabs]
   workflow_dispatch:
 permissions:
   contents: read
@@ -31,4 +31,31 @@ jobs:
         with:
           name: SmartArchiveDesign
           path: SmartArchiveDesign.ipa
+          if-no-files-found: error
+      - name: Preview the native tab bar on iOS 26
+        timeout-minutes: 6
+        run: |
+          set -euo pipefail
+          runtime=$(xcrun simctl list runtimes -j | python3 -c 'import json,sys; print(max(r["identifier"] for r in json.load(sys.stdin)["runtimes"] if r["isAvailable"] and ".iOS-26-" in r["identifier"]))')
+          device=$(xcrun simctl create ArchivePreview com.apple.CoreSimulator.SimDeviceType.iPhone-15-Pro-Max "$runtime")
+          xcrun simctl boot "$device"
+          xcodebuild -quiet -project SmartArchiveDesign.xcodeproj -target SmartArchiveDesign \
+            -configuration Release -sdk iphonesimulator ONLY_ACTIVE_ARCH=NO ARCHS=arm64 \
+            CONFIGURATION_BUILD_DIR="$RUNNER_TEMP/preview" build
+          xcrun simctl bootstatus "$device" -b
+          xcrun simctl install "$device" "$RUNNER_TEMP/preview/SmartArchiveDesign.app"
+          xcrun simctl ui "$device" appearance dark
+          xcrun simctl launch "$device" com.lukinish.smartarchdesign -previewHome
+          sleep 6
+          xcrun simctl io "$device" screenshot dark.png
+          xcrun simctl ui "$device" appearance light
+          sleep 3
+          xcrun simctl io "$device" screenshot light.png
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TabPreviews
+          path: |
+            dark.png
+            light.png
+          retention-days: 1
           if-no-files-found: error

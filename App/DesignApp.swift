@@ -102,7 +102,11 @@ private struct Login: View {
     @Environment(\.accessibilityReduceMotion) private var reducedMotion
     @Environment(\.dynamicTypeSize) private var textSize
     @Environment(\.colorScheme) var scheme
+    #if targetEnvironment(simulator)
+    @State private var home = ProcessInfo.processInfo.arguments.contains("-previewHome")
+    #else
     @State private var home = false
+    #endif
     @State private var returning = false
     @State private var password = false
     @State private var notice: String?
